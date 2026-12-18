@@ -1,41 +1,145 @@
 # SAMARITAN
 
-Offline-first Web3 security research workspace: local analysis, local proof-of-concept,
-human-reviewed reports. Python-first; HTML/CSS presentation only.
+**Local-first Web3 security research workspace for authorized bug-bounty work.**
 
-A Slither hit, or a regex rule hit, is a **candidate lead**. Nothing is reported as a
-confirmed vulnerability until a local PoC demonstrates the consequence.
+SAMARITAN keeps the whole research workflow in one place: versioned program policy and
+scope, pinned source code, static analysis, local proof-of-concept execution, finding
+triage, evidence tracking, and professional report generation. It runs on your machine,
+against source you already hold, and it never contacts a live deployment or submits a
+report for you.
+
+The guiding rule is simple:
+
+> A static-analysis hit is a **candidate lead**. Nothing is called a confirmed
+> vulnerability until a local PoC demonstrates the consequence and the impact is mapped
+> to the program's exact wording.
+
+---
+
+## Why it exists
+
+Bug-bounty research fails in predictable ways:
+
+- Program rules are scraped once, then drift out of date.
+- Scope is assumed instead of checked, so work is wasted on out-of-scope assets.
+- A Slither warning is treated as a finding, and the report collapses under triage.
+- Evidence is scattered across terminals, notes, and screenshots.
+- A report is written from memory instead of from a reproducible PoC.
+
+SAMARITAN makes each of those steps explicit and auditable. Every state change is stored
+in SQLite, and every claim is tied to recorded evidence.
+
+---
+
+## What it does
+
+| Area | Capability |
+| --- | --- |
+| **Program intelligence** | Captures Immunefi program pages as immutable, hash-stamped snapshots. Parses impacts, assets, reward tiers, known issues, prior audits, KYC, prohibited activities, and out-of-scope rules. |
+| **Research gate** | Seven mandatory, evidence-backed research items per program. The gate refuses to call a program "researched" until manual review, unresolved areas, and impact mapping are recorded. |
+| **Scope enforcement** | An asset must be explicitly listed to be considered in scope. Unlisted assets return `UNCLEAR_REQUIRES_HUMAN_REVIEW` instead of being assumed allowed. |
+| **Source analysis** | Deterministic regex/AST-lite rules, plus optional Slither compilation with exact-pin compiler selection and explicit failure states. |
+| **PoC lab** | Runs Foundry and Python harnesses in a sanitized, timeout-bounded, output-capped sandbox. A result is `DEMONSTRATED` only from an explicit harness marker, never from an exit code. |
+| **Finding lifecycle** | State machine from candidate to triaged, with evidence, transitions, and human review. Agents can propose; they cannot confirm or submit. |
+| **Reporting** | Versioned Markdown, HTML, JSON, and PDF reports with a recorded SHA-256 and a completeness validator that flags missing impact mapping. |
+| **Web workspace** | FastAPI + Jinja UI with a first-launch guided tutorial, dashboard, program/audit/finding/report pages, and a local console. Loopback only. |
+
+---
+
+## Safety model
+
+- **No live-target testing.** No capability exists to contact a deployment; enabling it is refused.
+- **No automatic submission.** Reports are generated for human review and manual submission only.
+- **No automatic publication.** Nothing leaves the machine unless a human moves it.
+- **Local network only.** The server binds to `127.0.0.1`.
+- **Credentials are never stored.** API keys are read from environment variables and never returned by the API.
+
+The scope gate and research gate exist so the tool cannot quietly talk itself into
+treating unverified work as finished.
+
+---
+
+## Quick start
+
+Requirements: Python 3.11+ (tested on 3.14), Windows/PowerShell or a POSIX shell.
+
+```powershell
+# From the repository root
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+```
+
+Initialize the workspace and start the local app:
+
+```powershell
+$env:PYTHONPATH = "src"
+python -m samaritan init
+python -m samaritan serve
+```
+
+Open `http://127.0.0.1:8420`. On first launch, the guided tutorial walks through the
+real interface and can be skipped or restarted later from **Config → Onboarding**.
+
+The CLI is also the primary interface:
+
+```powershell
+python -m samaritan --help
+python -m samaritan program --help
+python -m samaritan audit --help
+python -m samaritan report --help
+```
+
+---
+
+## Core workflow
+
+1. **Capture a program policy** from Immunefi (or import a local snapshot).
+2. **Complete the research gate**: terms, impacts, restrictions, repository, manual
+   review, unresolved areas, and validated impact mapping.
+3. **Pin the source** at a specific commit and run the scope gate before analysis.
+4. **Analyze**: deterministic rules first, Slither when explicitly enabled.
+5. **Triage** candidates by hand and discard the noise.
+6. **Reproduce** promising leads in the local PoC lab.
+7. **Map impact** to the program's exact wording.
+8. **Generate a report** in Markdown/HTML/JSON/PDF and review it.
+
+A program is never described as "researched" because a page was scraped. The gate
+records who reviewed what, with evidence.
+
+---
 
 ## Analysis layers
 
-| Layer | What it does | Touches the network? |
+| Layer | What it does | Network? |
 | --- | --- | --- |
 | Source rules (`analyzers/rules.py`) | Regex/AST-lite pattern rules over parsed sources | No |
-| Compiled analysis (`analyzers/external.py`) | Slither compiles the contract and reasons over AST, data-flow and storage layout | No |
+| Compiled analysis (`analyzers/external.py`) | Slither compiles the contract and reasons over AST, data-flow, and storage layout | No |
 
 Compiled analysis is **off by default** because it executes a third-party tool. Enable it
 per workspace:
 
-```bash
-export SAMARITAN_ALLOW_EXTERNAL_ANALYZERS=true   # opt-in
-export SAMARITAN_ANALYZER_TIMEOUT_S=600          # per-invocation timeout
+```powershell
+$env:SAMARITAN_ALLOW_EXTERNAL_ANALYZERS = "true"
+$env:SAMARITAN_ANALYZER_TIMEOUT_S = "600"
 ```
 
-When it is disabled, the analysis stage records `status: DISABLED` rather than silently
-reporting the reduced coverage as a clean result.
+When disabled, the analysis stage records `status: DISABLED` rather than silently
+reporting reduced coverage as a clean result.
 
 ### Toolchain
 
-```bash
+```powershell
 pip install "slither-analyzer==0.11.6" solc-select
 solc-select install 0.8.24 0.4.26 0.4.25 0.4.24 0.4.19 0.4.9 0.5.17 0.6.12 0.7.6
 ```
 
 `run_slither` reads every `pragma solidity` under the target and picks the installed
-compiler that satisfies **all** of them (including exact pins such as `0.4.9`, whose
-comment notes it does not compile with `^0.4.11`). If no installed compiler satisfies the
-pragmas, the run fails with that sentence, because a version mismatch would otherwise look
-identical to "no findings".
+compiler that satisfies **all** of them (including exact pins such as `0.4.9`). If no
+installed compiler satisfies the pragmas, the run fails with that sentence, because a
+version mismatch would otherwise look identical to "no findings".
+
+---
 
 ## Program intelligence and research gate
 
@@ -45,66 +149,97 @@ known issues with resolved page text, prior audits, KYC, Responsible Publication
 prohibited activities, and out-of-scope rules. A parser upgrade over identical raw content
 creates a new snapshot version rather than mutating the old one.
 
-The mandatory program research gate has seven evidence-backed items:
-
-```bash
-PYTHONPATH=src python -m samaritan program research-source --snapshot <id> \
+```powershell
+python -m samaritan program research-source --snapshot <id> `
   --title "Immunefi Rules" --url https://immunefi.com/rules/ --source-type platform_rule
-PYTHONPATH=src python -m samaritan program research-record --snapshot <id> \
+python -m samaritan program research-record --snapshot <id> `
   --item manual_code_review --status UNDER_INVESTIGATION --evidence "..."
-PYTHONPATH=src python -m samaritan program research-gate --snapshot <id>
+python -m samaritan program research-gate --snapshot <id>
 ```
 
 The gate exits non-zero and returns `PROGRAM_RESEARCH_INCOMPLETE` until every item is
 recorded with a verified status and evidence, all parsed policy basics are present, and
 the raw policy source is stored. It never infers manual code review from a successful
-parser run. Equivalent endpoints: `GET /api/programs/{id}/research-gate`,
+parser run.
+
+Equivalent endpoints: `GET /api/programs/{id}/research-gate`,
 `GET /api/programs/{id}/research-sources`, `POST /api/programs/{id}/research/record`,
 `POST /api/programs/{id}/research/source`.
 
 Research dossiers and the evidence ledger live under `docs/research/`.
 
+---
+
+## Proof-of-concept lab
+
+The PoC lab runs each reproduction in a fresh directory under the artifact root with:
+
+- a sanitized environment,
+- a hard timeout (`poc_timeout_s`, default 300s),
+- capped output,
+- an advisory memory budget.
+
+An outcome becomes `DEMONSTRATED` only when the harness emits its explicit result
+marker. Exit codes and model output are never treated as proof.
+
+---
+
+## Reporting
+
+Reports are versioned artifacts, never overwritten. Each has:
+
+- a format (`md`, `html`, `json`, `pdf`),
+- a recorded SHA-256,
+- a review state,
+- a validation result that lists missing fields instead of pretending a partial report is final.
+
+Download them from the Reports page or directly:
+
+```text
+GET /api/reports/{report_id}/download
+```
+
+---
+
 ## First-launch onboarding tutorial
 
-On first launch (until it is completed or skipped), the real web app shows a guided
-onboarding overlay with 10 steps that point to actual interface elements: the Dashboard
-cards, capability status, navigation links, audit form, Programs policy form/panel,
-PoC lab execution-engine panel, the Findings/Reports pages, and Config safety controls.
-It supports Previous/Next, Skip, Pause & close (Esc), keyboard Left/Right arrows, a
-progress bar, Beginner/Advanced modes, optional "(Deeper technical detail)" disclosures
-expandable in either mode, background-inert focus containment, a `<noscript>` notice,
-and a completion screen. The safe demonstration pulls fixed sample data from
-`GET /api/onboarding/demo` and is explicitly labelled simulated — it does not scan,
-create findings, or call any scan endpoint. Progress, mode, pause/resume, completion,
-and skip are stored in SQLite (`onboarding_state`, schema v11), so restarting the app
-resumes where the user left off. **Config → Onboarding → Restart Tutorial** restores
-first-launch display. State writes are atomic (`BEGIN IMMEDIATE` with an idempotent
-insert) so concurrent first requests and overlapping UI actions cannot lose updates.
+On first launch (until completed or skipped), the real web app shows a guided overlay
+with 10 steps pointing to actual interface elements: dashboard cards, capability status,
+navigation, audit form, Programs policy panel, PoC engine panel, Findings/Reports, and
+Config safety controls.
 
-Equivalent API: `GET/POST /api/onboarding`, `POST /api/onboarding/restart`,
-`GET /api/onboarding/demo`, `GET /api/onboarding/meta`.
+It supports Previous/Next, Skip, Pause & close (Esc), keyboard Left/Right, a progress bar,
+Beginner/Advanced modes, optional technical detail in either mode, background-inert focus
+containment, a `<noscript>` notice, and a completion screen. The safe demonstration is
+fixed sample data, explicitly labelled simulated; it does not scan or create findings.
+
+Progress, mode, pause/resume, completion, and skip are stored in SQLite
+(`onboarding_state`), so restarting resumes where you left off. **Config → Onboarding →
+Restart Tutorial** restores first-launch display.
+
+---
 
 ## Truthfulness guarantees
 
 - Missing toolchain → `UNAVAILABLE`; compiler/tool error → `FAILED` with the tool's own
-  error line; exceeded time → `TIMEOUT`. Never a silent pass.
-- Slither analysing **zero contracts** (its failure mode on a repo with no build
-  framework) is reported as a failure, not as an empty clean result. Targets are
-  discovered and passed explicitly.
-- Slither crashing in SlithIR generation on old sources is retried once with the
-  IR-dependent detectors excluded, and the detail string says so.
-- Compiler-level findings are appended to regex hits, never used to delete them. Regex
-  hits Slither does not reproduce are kept.
-- Corroboration (same file and overlapping line window) raises confidence and is recorded,
-  but never promotes a finding to CONFIRMED.
+  error line; timeout → `TIMEOUT`. Never a silent pass.
+- Slither analysing **zero contracts** is reported as a failure, not an empty clean result.
+- Slither crashing in SlithIR generation on old sources is retried once with IR-dependent
+  detectors excluded, and the detail string says so.
+- Compiler findings are appended to regex hits, never used to delete them.
+- Corroboration raises confidence and is recorded, but never promotes a finding to `CONFIRMED`.
+- A finding without a reproducible PoC and exact impact mapping is reported as a lead,
+  not as a confirmed vulnerability.
+
+---
 
 ## Measured detection rate
 
 Corpus: [smartbugs-curated](https://github.com/smartbugs/smartbugs-curated) (143 contracts,
 222 annotated vulnerable lines).
 
-```bash
-PYTHONPATH=src python tools/bench_smartbugs.py --corpus <path-to-smartbugs-curated>
+```powershell
+python tools/bench_smartbugs.py --corpus <path-to-smartbugs-curated>
 ```
 
 | Layer | Annotated lines flagged |
@@ -114,58 +249,67 @@ PYTHONPATH=src python tools/bench_smartbugs.py --corpus <path-to-smartbugs-curat
 | Combined | 87.4% |
 
 Contracts with at least one annotated line flagged: 129/143 (90.2%).
-Per-category numbers come from the benchmark output.
 
-Caveats, stated plainly: this measures *coverage of known annotations*, not precision, and
-not confirmation. A finding that flags the right line for the wrong reason still counts
-above. 3 of 143 contracts still fail outright, all inside Slither 0.11.6's own
-parser/SlithIR on 0.4.x syntax (`AssertionError` in `expression_to_slithir`, `NotConstant`
-during constant folding). That is a defect in the third-party tool, not in this repo, and
-there is no runtime switch that fixes it. The benchmark reports those as
-`external-failed` rather than counting them as zero findings. Weakest category is
-`arithmetic` (34.8%): Slither's classic overflow detectors were removed in 0.10 because the
-0.8 compiler rejects overflowing arithmetic, so the anonymised 0.4.x benchmark exercises a
-precondition that no longer exists on modern targets.
+Caveats, stated plainly: this measures *coverage of known annotations*, not precision and
+not confirmation. 3 of 143 contracts fail outright inside Slither 0.11.6's own
+parser/SlithIR on 0.4.x syntax; the benchmark reports them as `external-failed` rather
+than counting them as zero findings. The weakest category is `arithmetic` (34.8%), because
+the anonymised 0.4.x corpus exercises overflow preconditions that modern 0.8.x compilers
+reject.
 
-The noise filter suppresses `reentrancy-no-eth`, `reentrancy-benign` and `reentrancy-events`
-(they fire on safe checks-effects-interactions code and dominated every report), which is
-why Slither recall is 83.3% rather than the 84.7% an unfiltered run scores. On Uniswap
-v2-core that filter is the difference between 9 findings that all say "reentrancy" and
-nothing else, and a usable ranked list including the logic and validation classes.
+---
 
 ## Tests
 
-```bash
-PYTHONPATH=src python -m pytest tests -q
+```powershell
+$env:PYTHONPATH = "src"
+python -m pytest tests -q
 ```
 
-`tests/unit/test_external_analyzer.py` covers the Slither bridge without needing Slither
-installed: detector→class mapping, path normalisation for deduplication, `pragma` caret
-semantics, exact-pin compiler selection, fail-fast when no compiler matches, error
-extraction from compiler diagnostics and Python tracebacks, the dependency guard (relative
-imports need no `node_modules`; an unresolvable package import fails fast), the noise
-filter, and that every class the compiled analyzer emits reaches the agents.
+The suite covers unit, integration, regression, safety, and policy-research behaviour,
+including the onboarding tutorial and concurrent database updates. Static checks:
 
-`tests/unit/test_poc_scenarios.py` asserts every technical class the analyzers can emit has
-a reproduction scenario, runs each Python harness, and runs every Forge scenario on a real
-EVM. Two scenarios exist per class where possible, so a finding can be demonstrated with
-`forge` and without it.
+```powershell
+ruff check src tests
+mypy
+node --check src\samaritan\static\app.js
+```
 
-`tests/unit/test_policy_research.py` and `tests/integration/test_program_research_api.py`
-cover enriched policy parsing, raw source preservation, snapshot-upgrade versioning,
-research-source registration, and the research gate's blocking/completion behavior.
+The last verified full run recorded **276 passed, 1 warning**; see
+`docs/research/DEVELOPMENT_LEDGER.md` for the exact command and environment.
 
-`tests/unit/test_onboarding.py` and `tests/integration/test_onboarding_api.py` cover the
-first-launch tutorial state machine, step bounds, skip/complete/restart persistence,
-mode switching, concurrent state/update safety, the simulated demo (no records created),
-real-page rendering, every guided target resolving to an existing element on its page,
-background-inert/focus-containment and noscript markup, and served JS/CSS behaviour
-markers. The interactive flow (step navigation, highlight, mode switch, pause/resume,
-completion, Restart Tutorial, Skip) was additionally exercised in a live browser against
-a temporary workspace at `127.0.0.1:8797` during the 2026-12-18 verification pass; see
-`docs/research/DEVELOPMENT_LEDGER.md`.
+---
 
-## No remote push
+## Repository layout
 
-This repository performs no remote push or publication. Local commits are only made when
-explicitly authorised.
+```text
+src/samaritan/
+  api/          FastAPI app and HTTP boundary
+  bounty/       Program policy parsing and research gate
+  analyzers/    Deterministic rules and the Slither bridge
+  verification/ PoC execution and evidence
+  reporting/    Versioned report generation
+  agents/       Specialist agent registry and orchestration
+  database/     SQLite schema and migrations
+  templates/    Jinja pages
+  static/       CSS and vanilla JS
+tests/          unit, integration, regression, safety
+docs/research/  Program dossiers, source register, development ledger
+tools/          Benchmarks and utility scripts
+```
+
+---
+
+## Status and limits
+
+- SAMARITAN is a **research workspace**, not an oracle. It does not guarantee a valid bug.
+- Static analysis produces leads; a human must verify them.
+- The SSV Network program currently has **no confirmed qualifying vulnerability** recorded.
+- No report has been submitted or published from this workspace.
+- AI-assisted review is optional; the platform is fully functional in deterministic mode.
+
+---
+
+## License
+
+Proprietary. See the repository owner for terms.
