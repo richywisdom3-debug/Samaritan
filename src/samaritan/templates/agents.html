@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Agents · SAMARITAN{% endblock %}
+{% block content %}
+<h1>Agents</h1>
+<p class="sub">Ten specialists with distinct schemas, tool permissions and refusal conditions.
+Each has a deterministic fallback, so the platform is fully functional with no model configured.
+Agents produce candidates; they cannot confirm a finding, approve scope or submit anything.</p>
+
+<section class="panel" id="agent-cards">
+  <dl class="kv">
+    <dt>Model providers</dt>
+    <dd>{{ 'available' if models.available else 'none configured — deterministic mode' }}</dd>
+    {% if models.providers %}
+    {% for provider in models.providers %}
+    <dt>{{ provider.provider }}</dt><dd>{{ provider.detail }}</dd>
+    {% endfor %}
+    {% endif %}
+  </dl>
+</section>
+
+<h2>Registry</h2>
+<section class="panel">
+  <table>
+    <thead>
+      <tr><th>Agent</th><th>Purpose</th><th>Tools</th><th>Refuses when</th><th>Fallback</th></tr>
+    </thead>
+    <tbody>
+      {% for agent in agents %}
+      <tr>
+        <td class="mono">
+          {{ agent.name }}
+          {% if agent.experimental %}<div><span class="badge warn">experimental</span></div>{% endif %}
+        </td>
+        <td class="muted">{{ agent.purpose }}</td>
+        <td class="mono muted">{{ agent.allowed_tools|join(', ') }}</td>
+        <td class="muted">{{ agent.refusal_conditions|join('; ') }}</td>
+        <td>{% if agent.deterministic %}<span class="badge ok">yes</span>
+            {% else %}<span class="badge bad">no</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<h2>Recent runs</h2>
+<section class="panel">
+  {% if agent_runs %}
+  <table>
+    <thead><tr><th>Agent</th><th>Audit</th><th>Status</th><th>Model</th><th>Duration</th><th>When</th></tr></thead>
+    <tbody>
+      {% for run in agent_runs %}
+      <tr>
+        <td class="mono">{{ run.agent }}</td>
+        <td class="mono muted">
+          {% if run.audit_id %}<a href="/audits/{{ run.audit_id }}">{{ run.audit_id }}</a>{% else %}—{% endif %}
+        </td>
+        <td><span class="badge">{{ run.status }}</span></td>
+        <td class="mono muted">{{ run.model or 'deterministic' }}</td>
+        <td class="mono muted">{{ run.duration_ms }} ms</td>
+        <td class="mono muted nowrap">{{ run.finished_at or run.started_at }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No agent runs recorded yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

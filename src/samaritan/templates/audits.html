@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Audits · SAMARITAN{% endblock %}
+{% block content %}
+<h1>Audits</h1>
+<p class="sub">An audit pins an exact commit, builds a protocol inventory, runs deterministic
+analysis and records every candidate with source evidence.</p>
+
+<section class="panel">
+  <h3>New audit</h3>
+  <form id="audit-form" class="form-row">
+    <label>Name
+      <input type="text" name="name" required maxlength="160" placeholder="SSV Network review">
+    </label>
+    <label>Repository (https clone URL)
+      <input type="text" name="repository_url" placeholder="https://github.com/ssvlabs/ssv-network">
+    </label>
+    <label>Policy snapshot
+      <select name="program_snapshot_id">
+        <option value="">none</option>
+        {% for snapshot in snapshots %}
+        <option value="{{ snapshot.id }}">{{ snapshot.id }} · v{{ snapshot.version }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="primary">Create audit</button>
+  </form>
+  <p class="muted" style="font-size:.78rem;margin:0">
+    The source URL must be an https clone URL from an allow-listed host. Nothing is fetched from
+    a live deployment.
+  </p>
+</section>
+
+<section class="panel">
+  {% if audits %}
+  <table>
+    <thead>
+      <tr><th>Audit</th><th>Status</th><th>Findings</th><th>Repository</th><th>Commit</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for audit in audits %}
+      <tr>
+        <td>
+          <a href="/audits/{{ audit.id }}">{{ audit.name }}</a>
+          <div class="mono muted">{{ audit.id }}</div>
+        </td>
+        <td><span class="badge s-{{ audit.status }}">{{ audit.status }}</span></td>
+        <td class="mono">{{ audit.finding_count }}</td>
+        <td class="mono muted" style="max-width:260px;overflow:hidden;text-overflow:ellipsis">
+          {{ audit.repository_url or '—' }}
+        </td>
+        <td class="mono muted">{{ (audit.commit_sha or '—')[:12] }}</td>
+        <td class="nowrap">
+          {% if audit.status in ('NEW', 'FAILED', 'BLOCKED') %}
+          <button data-run-audit="{{ audit.id }}" data-resume="{{ '1' if audit.status != 'NEW' else '0' }}">
+            {{ 'Resume' if audit.status != 'NEW' else 'Run' }}
+          </button>
+          {% endif %}
+          <button data-delete-audit="{{ audit.id }}" title="Delete this audit and its derived rows/reports">Delete</button>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No audits recorded.</p>
+  {% endif %}
+</section>
+{% endblock %}

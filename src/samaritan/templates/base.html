@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}SAMARITAN{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/">SAMARITAN<span class="brand-sub">security research workspace</span></a>
+  <nav class="nav">
+    <a id="nav-console" href="/console" class="{{ 'active' if request.url.path.startswith('/console') else '' }}">Console</a>
+    <a id="nav-dashboard" href="/" class="{{ 'active' if request.url.path == '/' else '' }}">Dashboard</a>
+    <a id="nav-audits" href="/audits" class="{{ 'active' if request.url.path.startswith('/audits') else '' }}">Audits</a>
+    <a id="nav-programs" href="/programs" class="{{ 'active' if request.url.path.startswith('/programs') else '' }}">Programs</a>
+    <a id="nav-findings" href="/findings" class="{{ 'active' if request.url.path.startswith('/findings') else '' }}">Findings</a>
+    <a id="nav-poc" href="/poc" class="{{ 'active' if request.url.path.startswith('/poc') else '' }}">PoC lab</a>
+    <a id="nav-reports" href="/reports" class="{{ 'active' if request.url.path.startswith('/reports') else '' }}">Reports</a>
+    <a id="nav-agents" href="/agents" class="{{ 'active' if request.url.path.startswith('/agents') else '' }}">Agents</a>
+    <a id="nav-config" href="/config" class="{{ 'active' if request.url.path.startswith('/config') else '' }}">Config</a>
+  </nav>
+  <div class="env">
+    <span class="pill {{ 'warn' if not network_enabled else 'ok' }}">
+      network {{ 'enabled' if network_enabled else 'off' }}
+    </span>
+    <span class="pill">v{{ version }}</span>
+  </div>
+</header>
+
+<div class="safety">{{ safety_statement }}</div>
+
+<main>
+  {% block content %}{% endblock %}
+</main>
+
+<footer>
+  <span>{{ workspace }}</span>
+  <span>Local workspace · loopback only · no automatic submission</span>
+</footer>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+{% if onboarding.needs_onboarding %}
+<noscript>
+  <div class="onboarding-nojs" role="status">
+    The interactive tutorial needs JavaScript. Use Config → Onboarding → Restart Tutorial
+    later, or continue using the pages directly.
+  </div>
+</noscript>
+<div id="onboarding-overlay" class="onboarding-overlay"
+     data-step="{{ onboarding.current_step }}"
+     data-mode="{{ onboarding.mode }}"
+     data-step-count="{{ onboarding.step_count }}"
+     role="dialog" aria-modal="true" aria-labelledby="onboarding-title" tabindex="-1">
+  <div class="onboarding-card" role="document">
+    <div class="onboarding-head">
+      <div>
+        <div class="onboarding-kicker">Guided tour ·
+          <span data-onboarding-resume-note>{% if onboarding.current_step > 0 %}Resuming step {{ onboarding.current_step + 1 }}{% else %}First launch{% endif %}</span>
+        </div>
+        <h2 id="onboarding-title">{{ onboarding_steps[onboarding.current_step].title }}</h2>
+      </div>
+      <button type="button" class="onboarding-close" data-onboarding-action="pause"
+              aria-label="Pause tutorial and close" title="Pause and close (Esc)">×</button>
+    </div>
+    <div class="onboarding-progress" role="progressbar" aria-label="Tutorial progress"
+         aria-valuemin="1" aria-valuemax="{{ onboarding.step_count }}"
+         aria-valuenow="{{ onboarding.current_step + 1 }}">
+      <span id="onboarding-progress-bar"></span>
+    </div>
+    <div class="onboarding-meta">
+      <span id="onboarding-progress-text" class="mono muted"></span>
+      <div class="onboarding-mode" role="group" aria-label="Learning mode">
+        {% for mode in onboarding_modes %}
+        <button type="button" class="onboarding-mode-btn" data-onboarding-mode="{{ mode }}"
+                aria-pressed="{{ 'true' if onboarding.mode == mode else 'false' }}">{{ mode|capitalize }}</button>
+        {% endfor %}
+      </div>
+    </div>
+    <div id="onboarding-step" class="onboarding-step" aria-live="polite">
+      {% for step in onboarding_steps %}
+      <section class="onboarding-step-panel" data-onboarding-step="{{ loop.index0 }}"
+               data-targets="{{ step.targets|join('|') }}" data-page="{{ step.page }}"
+               data-step-title="{{ step.title }}"
+               {% if loop.index0 != onboarding.current_step %}hidden{% endif %}>
+        <h3>{{ step.title }}</h3>
+        <p data-mode-text="beginner">{{ step.beginner }}</p>
+        <p data-mode-text="advanced">{{ step.advanced }}</p>
+        {% if step.technical %}
+        <details class="onboarding-technical">
+          <summary>Deeper technical detail</summary>
+          <p>{{ step.technical }}</p>
+        </details>
+        {% endif %}
+        {% if step.demo %}
+        <div class="onboarding-demo">
+          <button type="button" class="btn" data-onboarding-demo>Run simulated demonstration</button>
+          <div id="onboarding-demo-output" class="onboarding-demo-output"
+               data-onboarding-demo-output hidden aria-live="polite"></div>
+        </div>
+        {% endif %}
+        {% if step.link_label %}
+        <a class="btn onboarding-link" href="{{ step.page }}">{{ step.link_label }}</a>
+        {% endif %}
+        <p class="onboarding-target-note muted" data-onboarding-target-note hidden></p>
+      </section>
+      {% endfor %}
+    </div>
+    <div class="onboarding-controls">
+      <div class="onboarding-left">
+        <button type="button" data-onboarding-action="skip">Skip tutorial</button>
+        <button type="button" data-onboarding-action="pause">Pause &amp; close</button>
+      </div>
+      <div class="onboarding-right">
+        <button type="button" data-onboarding-action="previous" id="onboarding-prev">Previous</button>
+        <button type="button" class="primary" data-onboarding-action="next" id="onboarding-next">Next</button>
+      </div>
+    </div>
+    <p class="onboarding-hint muted">Keyboard: Left/Right arrow to navigate, Esc to pause and resume later.</p>
+    <div id="onboarding-completion" class="onboarding-completion" role="status" aria-live="polite" hidden>
+      <h3>Tutorial complete</h3>
+      <p>You know your way around SAMARITAN. This tutorial will not appear automatically again.
+        You can restart it anytime from Config.</p>
+      <div class="onboarding-right">
+        <button type="button" class="primary" data-onboarding-action="close">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Reports · SAMARITAN{% endblock %}
+{% block content %}
+<h1>Reports</h1>
+<p class="sub">Reports are versioned artefacts with a recorded SHA-256. Every export validates
+its own completeness and flags missing fields instead of presenting a partial report as final.
+Nothing here is submitted for you.</p>
+
+<section class="panel">
+  {% if reports %}
+  <table>
+    <thead>
+      <tr><th>Report</th><th>Kind</th><th>Format</th><th>Version</th><th>Review state</th>
+          <th>SHA-256</th><th>Created</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for report in reports %}
+      <tr>
+        <td class="mono">{{ report.id }}
+          {% if report.finding_id %}<div class="muted" style="font-size:.76rem">
+            <a href="/findings/{{ report.finding_id }}">{{ report.finding_id }}</a></div>{% endif %}
+        </td>
+        <td class="muted">{{ report.kind }}</td>
+        <td class="mono">{{ report.format }}</td>
+        <td class="mono">v{{ report.version }}</td>
+        <td><span class="badge">{{ report.review_state }}</span></td>
+        <td class="mono muted">{{ (report.sha256 or "")[:16] }}…</td>
+        <td class="mono muted nowrap">{{ report.created_at }}</td>
+        <td><a href="/api/reports/{{ report.id }}/download" download>download</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No reports generated yet. Generate one from an audit or a finding.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h3>Submission policy</h3>
+  <p class="muted" style="margin:0">
+    SAMARITAN has no submission capability. Reports leave this machine only when a human
+    researcher chooses to submit them, and only after the finding has been independently
+    reviewed and its bounty impact mapped to exact program wording.
+  </p>
+</section>
+{% endblock %}

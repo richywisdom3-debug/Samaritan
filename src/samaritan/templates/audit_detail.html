@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}{{ audit.name }} · SAMARITAN{% endblock %}
+{% block content %}
+<h1>{{ audit.name }}</h1>
+<p class="sub">
+  <span class="badge s-{{ audit.status }}">{{ audit.status }}</span>
+  <span class="mono muted">{{ audit.id }}</span>
+</p>
+
+{% if audit.error %}
+<section class="panel" style="border-color:#6d2b2b">
+  <h3>Last error</h3>
+  <pre>{{ audit.error }}</pre>
+</section>
+{% endif %}
+
+<section class="panel">
+  <dl class="kv">
+    <dt>Repository</dt><dd>{{ audit.repository_url or '—' }}</dd>
+    <dt>Pinned commit</dt><dd>{{ audit.commit_sha or '—' }}</dd>
+    <dt>Program snapshot</dt><dd>{{ audit.program_id or 'none attached' }}</dd>
+    <dt>Created</dt><dd>{{ audit.created_at }}</dd>
+    <dt>Updated</dt><dd>{{ audit.updated_at }}</dd>
+    {% if repo %}
+    <dt>Source acquired</dt><dd>{{ repo.retrieved_at }} ({{ repo.source }})</dd>
+    <dt>Local path</dt><dd>{{ repo.local_path }}</dd>
+    {% endif %}
+  </dl>
+  <div style="margin-top:.9rem;display:flex;gap:.5rem;flex-wrap:wrap">
+    {% if audit.status != 'COMPLETE' %}
+    <button data-run-audit="{{ audit.id }}" data-resume="{{ '1' if audit.status != 'NEW' else '0' }}">
+      {{ 'Resume run' if audit.status != 'NEW' else 'Run audit' }}
+    </button>
+    {% endif %}
+    <button data-report-audit="{{ audit.id }}">Generate audit report</button>
+    <button data-delete-audit="{{ audit.id }}" title="Delete this audit and its derived rows/reports">Delete audit</button>
+    <a class="btn" href="/api/audits/{{ audit.id }}">View API JSON</a>
+  </div>
+</section>
+
+<h2>Stages</h2>
+<section class="panel">
+  <table>
+    <thead><tr><th>Stage</th><th>State</th><th>Description</th></tr></thead>
+    <tbody>
+      {% for stage, state in audit.stages.items() %}
+      <tr>
+        <td class="mono">{{ stage }}</td>
+        <td><span class="badge s-{{ state }}">{{ state }}</span></td>
+        <td class="muted">{{ stage_labels.get(stage, '') }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<h2>Inventory</h2>
+<section class="panel">
+  {% if inventory %}
+  <div class="cards" style="margin-bottom:1rem">
+    <div class="card"><div class="label">Files</div><div class="value">{{ inventory.file_count }}</div></div>
+    <div class="card"><div class="label">Contracts</div><div class="value">{{ inventory.contract_count }}</div></div>
+    <div class="card"><div class="label">Functions</div><div class="value">{{ inventory.function_count }}</div>
+      <div class="hint">{{ inventory.external_function_count }} external</div></div>
+    <div class="card"><div class="label">Privileged entry points</div>
+      <div class="value">{{ inventory.privileged_functions|length }}</div></div>
+  </div>
+  <table>
+    <thead><tr><th>Contract</th><th>Kind</th><th>File</th><th>Lines</th><th>Functions</th><th>Bases</th></tr></thead>
+    <tbody>
+      {% for contract in inventory.contracts[:40] %}
+      <tr>
+        <td class="mono">{{ contract.name }}</td>
+        <td class="muted">{{ contract.kind }}</td>
+        <td class="mono muted">{{ contract.file }}</td>
+        <td class="mono muted nowrap">{{ contract.line_start }}–{{ contract.line_end }}</td>
+        <td class="mono">{{ contract.function_count }}</td>
+        <td class="mono muted">{{ contract.bases|join(', ') or '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if inventory.contracts|length > 40 %}
+  <p class="muted" style="font-size:.78rem">Showing the first 40 of {{ inventory.contracts|length }}
+    contracts; the full inventory is in the API and report JSON.</p>
+  {% endif %}
+  {% else %}
+  <p class="empty">No inventory stored. Run the audit to build it.</p>
+  {% endif %}
+</section>
+
+<h2>Findings</h2>
+<section class="panel">
+  {% if findings %}
+  <table>
+    <thead><tr><th>Finding</th><th>State</th><th>Class</th><th>Location</th><th>Confidence</th></tr></thead>
+    <tbody>
+      {% for finding in findings %}
+      <tr>
+        <td><a href="/findings/{{ finding.id }}">{{ finding.title }}</a>
+          <div class="mono muted">{{ finding.id }}</div></td>
+        <td><span class="badge s-{{ finding.state }}">{{ finding.state }}</span></td>
+        <td class="mono muted">{{ finding.technical_class or '—' }}</td>
+        <td class="mono muted">{{ finding.file }}:{{ finding.line_start or '?' }}</td>
+        <td class="mono muted">{{ finding.confidence }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No findings recorded for this audit.</p>
+  {% endif %}
+</section>
+
+<h2>Agent runs</h2>
+<section class="panel">
+  {% if agent_runs %}
+  <table>
+    <thead><tr><th>Agent</th><th>Status</th><th>Model</th><th>Duration</th><th>Recorded</th></tr></thead>
+    <tbody>
+      {% for run in agent_runs %}
+      <tr>
+        <td class="mono">{{ run.agent }}</td>
+        <td><span class="badge">{{ run.status }}</span></td>
+        <td class="mono muted">{{ run.model or 'deterministic' }}</td>
+        <td class="mono muted">{{ run.duration_ms }} ms</td>
+        <td class="mono muted nowrap">{{ run.finished_at or run.started_at }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No agent runs recorded.</p>
+  {% endif %}
+</section>
+
+<h2>Reports</h2>
+<section class="panel">
+  {% if reports %}
+  <table>
+    <thead><tr><th>Report</th><th>Kind</th><th>Format</th><th>Version</th><th>State</th><th>File</th></tr></thead>
+    <tbody>
+      {% for report in reports %}
+      <tr>
+        <td class="mono">{{ report.id }}</td>
+        <td class="muted">{{ report.kind }}</td>
+        <td class="mono">{{ report.format }}</td>
+        <td class="mono">v{{ report.version }}</td>
+        <td><span class="badge">{{ report.review_state }}</span></td>
+        <td><a href="/api/reports/{{ report.id }}/download" download>download</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No reports generated for this audit.</p>
+  {% endif %}
+</section>
+{% endblock %}

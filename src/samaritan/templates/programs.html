@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Programs · SAMARITAN{% endblock %}
+{% block content %}
+<h1>Program intelligence</h1>
+<p class="sub">Program policies are captured as immutable, versioned snapshots with a content
+hash, retrieval timestamp and source URL. Impact mapping only ever uses the exact official
+wording stored here.</p>
+
+<section class="panel" id="program-form-panel">
+  <h3>Retrieve a policy snapshot</h3>
+  <form id="program-form" class="form-row">
+    <label>Immunefi program slug
+      <input type="text" name="slug" required placeholder="ssvnetwork">
+    </label>
+    <button type="submit" class="primary">Retrieve</button>
+  </form>
+  <p class="muted" style="font-size:.78rem;margin:0">
+    {% if network_enabled %}
+    Retrieval is enabled for this workspace. Only the public program page is requested; no
+    finding, source or credential is ever sent.
+    {% else %}
+    Network retrieval is currently disabled (<span class="mono">SAMARITAN_ALLOW_NETWORK_FETCH</span>).
+    Enable it to fetch a public policy page, or use the CLI with <span class="mono">--allow-network</span>.
+    {% endif %}
+  </p>
+</section>
+
+{% if snapshots %}
+<h2>Snapshots</h2>
+<section class="panel">
+  <table>
+    <thead><tr><th>Snapshot</th><th>Program</th><th>Version</th><th>Status</th><th>Retrieved</th><th>Source</th></tr></thead>
+    <tbody>
+      {% for snapshot in snapshots %}
+      <tr>
+        <td class="mono">{{ snapshot.id }}</td>
+        <td class="mono">{{ snapshot.program_id }}</td>
+        <td class="mono">v{{ snapshot.version }}</td>
+        <td><span class="badge s-{{ snapshot.status }}">{{ snapshot.status }}</span></td>
+        <td class="mono muted nowrap">{{ snapshot.retrieved_at }}</td>
+        <td class="mono muted" style="max-width:280px;overflow:hidden;text-overflow:ellipsis">
+          {{ snapshot.source_url }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+<h2>Scope gate</h2>
+<section class="panel">
+  <p class="muted" style="margin-top:0">An asset that is not explicitly listed is never assumed
+    in scope. Unlisted assets are held as <span class="mono">UNCLEAR_REQUIRES_HUMAN_REVIEW</span>.</p>
+  <form id="scope-form" class="form-row">
+    <label>Policy snapshot
+      <select name="snapshot_id" required>
+        {% for snapshot in snapshots %}
+        <option value="{{ snapshot.id }}">{{ snapshot.id }} · v{{ snapshot.version }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Audit ID
+      <input type="text" name="audit_id" required placeholder="aud_…">
+    </label>
+    <label>Asset address
+      <input type="text" name="asset" required placeholder="0x…">
+    </label>
+    <label>Activity
+      <select name="activity">
+        <option value="local-source">local source analysis</option>
+        <option value="external-testing">external testing</option>
+        <option value="policy-retrieval">policy retrieval</option>
+        <option value="source-retrieval">source retrieval</option>
+        <option value="report-submission">report submission</option>
+      </select>
+    </label>
+    <button type="submit">Evaluate</button>
+  </form>
+  <div id="scope-result" class="muted" style="margin-top:.6rem">No decision evaluated yet.</div>
+</section>
+{% endblock %}

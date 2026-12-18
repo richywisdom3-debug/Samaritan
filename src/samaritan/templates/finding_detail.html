@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+{% block title %}{{ finding.title }} · SAMARITAN{% endblock %}
+{% block content %}
+<h1>{{ finding.title }}</h1>
+<p class="sub">
+  <span class="badge s-{{ finding.state }}">{{ finding.state }}</span>
+  <span class="mono muted">{{ finding.id }}</span>
+  <a href="/audits/{{ audit.id }}">{{ audit.name }}</a>
+</p>
+
+{% if not finding.impact_label %}
+<section class="panel" style="border-color:#6b5320">
+  <strong style="color:#e6b445">UNMAPPED — HUMAN REVIEW REQUIRED</strong>
+  <p class="muted" style="margin:.35rem 0 0">No official program impact has been mapped to a
+    demonstrated consequence. This finding cannot be reported as a bounty issue until the
+    impact is established from exact policy wording.</p>
+</section>
+{% endif %}
+
+<section class="panel">
+  <dl class="kv">
+    <dt>Technical class</dt><dd>{{ finding.technical_class or '—' }}</dd>
+    <dt>Severity (technical)</dt><dd>{{ finding.severity }}</dd>
+    <dt>Impact severity (policy)</dt><dd>{{ finding.impact_severity or 'unmapped' }}</dd>
+    <dt>Confidence</dt><dd>{{ finding.confidence }}</dd>
+    <dt>File</dt><dd>{{ finding.file or '—' }}</dd>
+    <dt>Function</dt><dd>{{ finding.function or '—' }}</dd>
+    <dt>Lines</dt><dd>{{ finding.line_start or '?' }}{% if finding.line_end and finding.line_end != finding.line_start %}–{{ finding.line_end }}{% endif %}</dd>
+    <dt>Scope decision</dt><dd>{{ finding.scope_decision_id or 'not evaluated' }}</dd>
+    <dt>Policy snapshot</dt><dd>{{ finding.impact_snapshot_id or '—' }}</dd>
+    <dt>Created by</dt><dd>{{ finding.created_by }}</dd>
+    <dt>Created</dt><dd>{{ finding.created_at }}</dd>
+  </dl>
+</section>
+
+<h2>Analysis</h2>
+<section class="panel">
+  <h3>Root cause</h3>
+  <p>{{ finding.root_cause or 'Not established.' }}</p>
+  <h3>Description</h3>
+  <p>{{ finding.description or 'No description recorded.' }}</p>
+  <h3>Preconditions</h3>
+  <p>{{ finding.preconditions or 'Not documented — treat as unproven.' }}</p>
+  <h3>Remediation</h3>
+  <p>{{ finding.remediation or 'No remediation proposed.' }}</p>
+</section>
+
+<h2>Local verification</h2>
+<section class="panel">
+  <p class="muted" style="margin-top:0">
+    Proof of concept execution is local and sandboxed.
+    {% if poc_engines.forge.available %}Foundry is available.{% else %}
+    Foundry is not installed, so a reproduction runs through the deterministic scenario harness
+    and is explicitly labelled as model execution — not EVM execution.{% endif %}
+  </p>
+  <button data-verify="{{ finding.id }}">Run local PoC</button>
+
+  {% if poc_runs %}
+  <table style="margin-top:.9rem">
+    <thead><tr><th>Outcome</th><th>Command</th><th>Exit</th><th>Duration</th><th>When</th></tr></thead>
+    <tbody>
+      {% for run in poc_runs %}
+      <tr>
+        <td><span class="badge s-{{ run.outcome }}">{{ run.outcome }}</span></td>
+        <td class="mono muted" style="max-width:340px;overflow:hidden;text-overflow:ellipsis">{{ run.command }}</td>
+        <td class="mono muted">{{ run.exit_code if run.exit_code is not none else '—' }}</td>
+        <td class="mono muted">{{ run.duration_ms }} ms</td>
+        <td class="mono muted nowrap">{{ run.created_at }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No PoC has been executed for this finding.</p>
+  {% endif %}
+</section>
+
+<h2>Evidence</h2>
+<section class="panel">
+  {% if evidence %}
+  <table>
+    <thead><tr><th>Label</th><th>Kind</th><th>Size</th><th>SHA-256</th></tr></thead>
+    <tbody>
+      {% for item in evidence %}
+      <tr>
+        <td class="mono">{{ item.label }}</td>
+        <td class="muted">{{ item.kind }}</td>
+        <td class="mono muted">{{ item.size }} B</td>
+        <td class="mono muted">{{ (item.sha256 or '')[:24] }}…</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No evidence attached.</p>
+  {% endif %}
+</section>
+
+<h2>Pictures</h2>
+<section class="panel">
+  <p class="muted" style="margin-top:0">Screenshots attached as evidence. PNG, JPEG, GIF and WEBP
+    only: every file is decoded and re-encoded, so metadata and any hidden payload are
+    stripped before it is stored. SVG is refused.</p>
+  <form id="image-form" data-finding="{{ finding.id }}">
+    <label for="image-file">Image file</label>
+    <input type="file" id="image-file" name="file" accept="image/png,image/jpeg,image/gif,image/webp" required>
+    <label for="image-label">Caption</label>
+    <input type="text" id="image-label" name="label" placeholder="What this screenshot shows" maxlength="120">
+    <button type="submit" style="margin-top:.6rem">Attach picture</button>
+  </form>
+  <div id="image-list" style="margin-top:1rem">
+    {% if images %}
+    {% for image in images %}
+    <figure style="margin:0 0 1rem">
+      <a href="/api/images/{{ image.id }}" target="_blank" rel="noopener">
+        <img src="/api/images/{{ image.id }}" alt="{{ image.label }}"
+             style="max-width:100%;border:1px solid var(--border,#2a2a2a);border-radius:6px">
+      </a>
+      <figcaption class="muted mono" style="font-size:.8rem;margin-top:.3rem">
+        {{ image.label }} · {{ image.width }}x{{ image.height }} · {{ image.size }} B ·
+        sha256 {{ (image.sha256 or '')[:16] }}…
+        <button data-delete-image="{{ image.id }}" style="margin-left:.5rem">remove</button>
+      </figcaption>
+    </figure>
+    {% endfor %}
+    {% else %}
+    <p class="empty">No pictures attached.</p>
+    {% endif %}
+  </div>
+</section>
+
+<h2>Lifecycle</h2>
+<section class="panel">
+  <p class="muted" style="margin-top:0">Allowed next states are computed from the state machine;
+    a transition that lacks required evidence will be rejected by the backend.</p>
+  <div style="display:flex;gap:.4rem;flex-wrap:wrap">
+    {% for state in allowed_transitions %}
+    <button data-transition="{{ state }}" data-finding="{{ finding.id }}">{{ state }}</button>
+    {% endfor %}
+    {% if not allowed_transitions %}<span class="muted">No transitions available from this state.</span>{% endif %}
+  </div>
+
+  <h3 style="margin-top:1.2rem">Review</h3>
+  <div style="display:flex;gap:.4rem;flex-wrap:wrap">
+    <button data-review="{{ finding.id }}" data-verdict="CONFIRMED">Record CONFIRMED review</button>
+    <button data-review="{{ finding.id }}" data-verdict="REJECTED">Record REJECTED review</button>
+    <button data-review="{{ finding.id }}" data-verdict="NEEDS_MORE_EVIDENCE">Needs more evidence</button>
+  </div>
+  {% if reviews %}
+  <ul class="timeline" style="margin-top:.8rem">
+    {% for review in reviews %}
+    <li><span class="mono muted">{{ review.created_at }}</span>
+      <strong>{{ review.reviewer }}</strong> — {{ review.verdict }}
+      <div class="muted">{{ review.rationale }}</div></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">No independent review recorded.</p>
+  {% endif %}
+
+  {% if transitions %}
+  <h3 style="margin-top:1.2rem">State history</h3>
+  <ul class="timeline">
+    {% for item in transitions %}
+    <li><span class="mono muted">{{ item.created_at }}</span>
+      {{ item.from_state or '∅' }} → <strong>{{ item.to_state }}</strong>
+      <span class="muted">by {{ item.actor }}</span>
+      {% if item.reason %}<div class="muted">{{ item.reason }}</div>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+
+<h2>Impact mapping</h2>
+<section class="panel">
+  {% if finding.impact_label %}
+  <p><strong>{{ finding.impact_label }}</strong> ({{ finding.impact_severity }})</p>
+  <p class="muted">Mapped verbatim from policy snapshot {{ finding.impact_snapshot_id }}.</p>
+  {% else %}
+  <p class="muted" style="margin-top:0">No impact mapped. Select an exact official impact from a
+    policy snapshot — the wording is stored verbatim, never paraphrased.</p>
+  {% endif %}
+  <form id="impact-form" data-finding="{{ finding.id }}" class="form-row">
+    <label>Policy snapshot ID
+      <input type="text" name="snapshot_id" required value="{{ finding.impact_snapshot_id or '' }}"
+             placeholder="pol_…">
+    </label>
+    <label>Impact ID
+      <input type="text" name="impact_id" required placeholder="15">
+    </label>
+    <button type="submit">Map impact</button>
+  </form>
+  {% if snapshot %}
+  <table style="margin-top:.6rem">
+    <thead><tr><th>ID</th><th>Severity</th><th>Official wording</th></tr></thead>
+    <tbody>
+      {% for impact in snapshot.profile.impacts[:12] %}
+      <tr>
+        <td class="mono">{{ impact.id }}</td>
+        <td class="muted">{{ impact.severity }}</td>
+        <td class="muted">{{ impact.description }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+
+<h2>Reports</h2>
+<section class="panel">
+  <button data-report-finding="{{ finding.id }}" data-audit="{{ finding.audit_id }}">
+    Generate MD / HTML / JSON / PDF
+  </button>
+  {% if reports %}
+  <table style="margin-top:.9rem">
+    <thead><tr><th>Report</th><th>Format</th><th>Version</th><th>State</th><th></th></tr></thead>
+    <tbody>
+      {% for report in reports %}
+      <tr>
+        <td class="mono">{{ report.id }}</td>
+        <td class="mono">{{ report.format }}</td>
+        <td class="mono">v{{ report.version }}</td>
+        <td><span class="badge">{{ report.review_state }}</span></td>
+        <td><a href="/api/reports/{{ report.id }}/download">open</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+{% endblock %}

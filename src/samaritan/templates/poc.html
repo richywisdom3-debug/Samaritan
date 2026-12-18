@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}PoC lab · SAMARITAN{% endblock %}
+{% block content %}
+<h1>PoC lab</h1>
+<p class="sub">Reproductions run in a fresh directory under the artifact root with a sanitised
+environment, a hard timeout and capped output. An outcome becomes
+<span class="mono">DEMONSTRATED</span> only when the harness emits its explicit result marker —
+never from an exit code alone and never from model output.</p>
+
+<section class="panel" id="poc-engines">
+  <h3>Execution engines</h3>
+  <table>
+    <thead><tr><th>Engine</th><th>Available</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="mono">forge</td>
+        <td>
+          {% if engines.forge.available %}<span class="badge ok">yes</span>
+          {% else %}<span class="badge bad">no</span>{% endif %}
+        </td>
+        <td class="muted">Foundry test against a local project — on-chain semantics.</td>
+      </tr>
+      <tr>
+        <td class="mono">python</td>
+        <td><span class="badge ok">yes</span></td>
+        <td class="muted">Deterministic scenario harness. Real execution of a faithful model of
+          the code path; not EVM execution, and labelled as such in every report.</td>
+      </tr>
+    </tbody>
+  </table>
+  {% if not engines.forge.available %}
+  <p class="muted" style="font-size:.8rem;margin-bottom:0">Foundry is not installed on this
+    machine. Install it to enable on-chain-semantics PoC execution; until then the lab reports
+    the engine actually used rather than implying EVM execution.</p>
+  {% endif %}
+</section>
+
+<h2>Validated scenarios</h2>
+<section class="panel">
+  <table>
+    <thead><tr><th>Scenario</th><th>Technical class</th><th>Consequence reproduced</th><th>Forge</th></tr></thead>
+    <tbody>
+      {% for scenario in scenarios %}
+      <tr>
+        <td class="mono">{{ scenario.id }}</td>
+        <td class="mono muted">{{ scenario.technical_class }}</td>
+        <td class="muted">{{ scenario.consequence }}</td>
+        <td>{% if scenario.forge_test %}<span class="badge ok">yes</span>
+            {% else %}<span class="badge">python only</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<h2>Recent runs</h2>
+<section class="panel">
+  {% if runs %}
+  <table>
+    <thead><tr><th>Finding</th><th>Outcome</th><th>Command</th><th>Exit</th><th>Duration</th><th>When</th></tr></thead>
+    <tbody>
+      {% for run in runs %}
+      <tr>
+        <td><a href="/findings/{{ run.finding_id }}" class="mono">{{ run.finding_id }}</a>
+          <div class="muted" style="font-size:.78rem">{{ run.finding_title or '' }}</div></td>
+        <td><span class="badge s-{{ run.outcome }}">{{ run.outcome }}</span></td>
+        <td class="mono muted" style="max-width:300px;overflow:hidden;text-overflow:ellipsis">{{ run.command }}</td>
+        <td class="mono muted">{{ run.exit_code if run.exit_code is not none else '—' }}</td>
+        <td class="mono muted">{{ run.duration_ms }} ms</td>
+        <td class="mono muted nowrap">{{ run.created_at }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No PoC runs recorded yet. Open a finding and run a local PoC.</p>
+  {% endif %}
+</section>
+{% endblock %}

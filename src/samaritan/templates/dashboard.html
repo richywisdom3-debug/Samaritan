@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · SAMARITAN{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+<p class="sub">Local-first security research workspace. Everything below reflects the current
+database state — nothing is simulated.</p>
+
+<div class="cards" id="dashboard-cards">
+  <div class="card">
+    <div class="label">Audits</div>
+    <div class="value">{{ audits|length }}</div>
+    <div class="hint">pinned source runs</div>
+  </div>
+  <div class="card">
+    <div class="label">Findings</div>
+    <div class="value">{{ finding_count }}</div>
+    <div class="hint">candidates and verified defects</div>
+  </div>
+  <div class="card">
+    <div class="label">Policy snapshots</div>
+    <div class="value">{{ snapshots|length }}</div>
+    <div class="hint">versioned program rules</div>
+  </div>
+  <div class="card">
+    <div class="label">Model providers</div>
+    <div class="value">{{ 'on' if models.available else 'off' }}</div>
+    <div class="hint">{{ 'model-assisted' if models.available else 'deterministic only' }}</div>
+  </div>
+</div>
+
+<h2 id="capability-status-heading">Capability status</h2>
+<section class="panel" id="capability-status">
+  <table>
+    <thead><tr><th>Capability</th><th>State</th><th>Detail</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>Solidity structural analysis</td>
+        <td><span class="badge ok">available</span></td>
+        <td class="muted">Offline parser, exact line spans, no toolchain required.</td>
+      </tr>
+      <tr>
+        <td>PoC execution engine</td>
+        <td>
+          {% if poc_engines.forge.available %}
+            <span class="badge ok">forge</span>
+          {% else %}
+            <span class="badge warn">python harness</span>
+          {% endif %}
+        </td>
+        <td class="muted">
+          {% if poc_engines.forge.available %}
+            Foundry detected at <span class="mono">{{ poc_engines.forge.path }}</span>.
+          {% else %}
+            Foundry not installed: local reproductions run through the deterministic scenario
+            harness and are labelled as model execution, not EVM execution.
+          {% endif %}
+        </td>
+      </tr>
+      <tr>
+        <td>git</td>
+        <td>
+          {% if tools.git.path %}<span class="badge ok">present</span>
+          {% else %}<span class="badge bad">missing</span>{% endif %}
+        </td>
+        <td class="mono muted">{{ tools.git.path or 'required for repository pinning' }}</td>
+      </tr>
+      <tr>
+        <td>Optional toolchain</td>
+        <td><span class="badge">{{ tools|length }} probed</span></td>
+        <td class="mono muted">
+          {% for name, info in tools.items() %}{% if name != 'git' %}
+            {{ name }}:{{ 'yes' if info.path else 'no' }}&nbsp;{% endif %}{% endfor %}
+        </td>
+      </tr>
+      <tr>
+        <td>Report submission</td>
+        <td><span class="badge bad">not implemented</span></td>
+        <td class="muted">Reports are generated for human review and manual submission only.</td>
+      </tr>
+      <tr>
+        <td>Live target testing</td>
+        <td><span class="badge bad">not implemented</span></td>
+        <td class="muted">No capability exists to contact a deployment; enabling it is refused.</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<h2>Findings by state</h2>
+<section class="panel">
+  {% if by_state %}
+  <table>
+    <thead><tr><th>State</th><th>Count</th></tr></thead>
+    <tbody>
+      {% for state, count in by_state.items()|sort %}
+      <tr><td><span class="badge s-{{ state }}">{{ state }}</span></td><td class="mono">{{ count }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No findings recorded yet. Create an audit and run it to populate candidates.</p>
+  {% endif %}
+</section>
+
+<h2>Recent audits</h2>
+<section class="panel">
+  {% if audits %}
+  <table>
+    <thead><tr><th>Audit</th><th>Status</th><th>Findings</th><th>Commit</th><th>Created</th></tr></thead>
+    <tbody>
+      {% for audit in audits %}
+      <tr>
+        <td><a href="/audits/{{ audit.id }}">{{ audit.name }}</a>
+          <div class="mono muted">{{ audit.id }}</div></td>
+        <td><span class="badge s-{{ audit.status }}">{{ audit.status }}</span></td>
+        <td class="mono">{{ audit.finding_count }}</td>
+        <td class="mono muted">{{ (audit.commit_sha or '—')[:12] }}</td>
+        <td class="mono muted nowrap">{{ audit.created_at }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No audits yet. <a href="/audits">Create one</a>.</p>
+  {% endif %}
+</section>
+
+<h2>Activity</h2>
+<section class="panel">
+  {% if events %}
+  <ul class="timeline">
+    {% for event in events %}
+    <li>
+      <span class="mono muted">{{ event.created_at }}</span>
+      <strong>{{ event.entity_type }}</strong> {{ event.action }}
+      <span class="mono muted">{{ event.entity_id }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="empty">No recorded events.</p>
+  {% endif %}
+</section>
+{% endblock %}

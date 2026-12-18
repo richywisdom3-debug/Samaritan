@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Findings · SAMARITAN{% endblock %}
+{% block content %}
+<h1>Findings</h1>
+<p class="sub">A finding is a candidate until a local PoC demonstrates its consequence and an
+independent reviewer confirms it. The state column is the authoritative record.</p>
+
+<section class="panel">
+  <form class="form-row" method="get" action="/findings">
+    <label>State
+      <select name="state" onchange="this.form.submit()">
+        <option value="">all states</option>
+        {% for state in states %}
+        <option value="{{ state }}" {{ 'selected' if state == active_state else '' }}>{{ state }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <noscript><button type="submit">Filter</button></noscript>
+  </form>
+
+  {% if findings %}
+  <table>
+    <thead>
+      <tr>
+        <th>Finding</th><th>State</th><th>Class</th><th>Location</th>
+        <th>Confidence</th><th>Impact</th><th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for finding in findings %}
+      <tr>
+        <td><a href="/findings/{{ finding.id }}">{{ finding.title }}</a>
+          <div class="mono muted">{{ finding.id }}</div></td>
+        <td><span class="badge s-{{ finding.state }}">{{ finding.state }}</span></td>
+        <td class="mono muted">{{ finding.technical_class or '—' }}</td>
+        <td class="mono muted">{{ finding.file }}:{{ finding.line_start or '?' }}</td>
+        <td class="mono muted">{{ finding.confidence }}</td>
+        <td>
+          {% if finding.impact_label %}
+            <span class="badge ok">mapped</span>
+          {% else %}
+            <span class="badge warn">unmapped</span>
+          {% endif %}
+        </td>
+        <td class="nowrap"><a class="btn" href="/findings/{{ finding.id }}">Open</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">No findings recorded{{ ' for this state' if active_state else '' }}.</p>
+  {% endif %}
+</section>
+{% endblock %}

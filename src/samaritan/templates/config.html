@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}Configuration · SAMARITAN{% endblock %}
+{% block content %}
+<h1>Configuration</h1>
+<p class="sub">Effective configuration for this workspace. Credentials are never displayed —
+only whether a key is present.</p>
+
+<h2>Safety controls</h2>
+<section class="panel" id="safety-controls">
+  <table>
+    <thead><tr><th>Control</th><th>Value</th><th>Effect</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="mono">allow_live_target_testing</td>
+        <td><span class="badge bad">false</span></td>
+        <td class="muted">Cannot be enabled: no live-testing capability exists.</td>
+      </tr>
+      <tr>
+        <td class="mono">allow_report_submission</td>
+        <td><span class="badge {{ 'warn' if safety.allow_report_submission else 'bad' }}">
+          {{ safety.allow_report_submission|lower }}</span></td>
+        <td class="muted">Submission is performed by a human, outside this tool.</td>
+      </tr>
+      <tr>
+        <td class="mono">allow_desktop_control</td>
+        <td><span class="badge bad">false</span></td>
+        <td class="muted">Desktop control is not implemented.</td>
+      </tr>
+      <tr>
+        <td class="mono">allow_network_fetch</td>
+        <td><span class="badge {{ 'warn' if safety.allow_network_fetch else 'ok' }}">
+          {{ safety.allow_network_fetch|lower }}</span></td>
+        <td class="muted">Only affects retrieving a public program policy page.</td>
+      </tr>
+      <tr>
+        <td class="mono">allow_external_analyzers</td>
+        <td>
+          <button id="toggle-analyzers" class="btn {{ 'ok' if safety.allow_external_analyzers else '' }}"
+                  data-on="{{ safety.allow_external_analyzers|lower }}">
+            {{ 'enabled' if safety.allow_external_analyzers else 'disabled' }}
+          </button>
+        </td>
+        <td class="muted">Compiled analysis (Slither) — finds classes regex rules cannot see.
+          Takes effect on the next audit run.</td>
+      </tr>
+      <tr>
+        <td class="mono">poc_timeout_s</td>
+        <td class="mono">{{ safety.poc_timeout_s }}</td>
+        <td class="muted">Hard limit on a single PoC execution.</td>
+      </tr>
+      <tr>
+        <td class="mono">poc_memory_mb</td>
+        <td class="mono">{{ safety.poc_memory_mb }}</td>
+        <td class="muted">Advisory memory budget for PoC processes.</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<h2>Onboarding</h2>
+<section class="panel">
+  <dl class="kv">
+    <dt>Status</dt>
+    <dd>{% if onboarding.completed %}<span class="badge ok">completed</span>
+        {% elif onboarding.skipped %}<span class="badge warn">skipped</span>
+        {% else %}<span class="badge info">active / not completed</span>{% endif %}</dd>
+    <dt>Learning mode</dt><dd>{{ onboarding.mode }}</dd>
+    <dt>Current step</dt><dd>{{ onboarding.current_step + 1 }} / {{ onboarding.step_count }}</dd>
+    <dt>Last updated</dt><dd>{{ onboarding.updated_at }}</dd>
+  </dl>
+  <p class="muted" style="font-size:.8rem;margin:.7rem 0">
+    Restarting resets the tutorial to the first step and reopens it on the Dashboard.
+    Completing or skipping it hides it on future launches.
+  </p>
+  <button type="button" id="restart-tutorial" class="primary">Restart Tutorial</button>
+</section>
+
+<h2>Workspace</h2>
+<section class="panel">
+  <dl class="kv">
+    <dt>Root</dt><dd>{{ config.paths.root }}</dd>
+    <dt>Database</dt><dd>{{ config.paths.db }}</dd>
+    <dt>Data</dt><dd>{{ config.paths.data }}</dd>
+    <dt>Reports</dt><dd>{{ config.paths.reports }}</dd>
+    <dt>Artifacts</dt><dd>{{ config.paths.artifacts }}</dd>
+    <dt>Logs</dt><dd>{{ config.paths.logs }}</dd>
+    <dt>Repositories</dt><dd>{{ config.paths.repos }}</dd>
+    <dt>Bind</dt><dd>{{ config.host }}:{{ config.port }} (loopback only)</dd>
+    <dt>Max request bytes</dt><dd>{{ config.max_request_bytes }}</dd>
+    <dt>Max concurrent tasks</dt><dd>{{ config.max_concurrent_tasks }}</dd>
+  </dl>
+</section>
+
+<h2>Model providers</h2>
+<section class="panel">
+  <table>
+    <thead><tr><th>Provider</th><th>Enabled</th><th>Endpoint</th><th>Model</th><th>Key present</th></tr></thead>
+    <tbody>
+      {% for name in ('provider', 'anthropic') %}
+      {% set provider = config[name] %}
+      <tr>
+        <td class="mono">{{ name }}</td>
+        <td><span class="badge {{ 'ok' if provider.enabled else '' }}">{{ provider.enabled|lower }}</span></td>
+        <td class="mono muted">{{ provider.base_url or '—' }}</td>
+        <td class="mono muted">{{ provider.model or '—' }}</td>
+        <td>
+          <span class="badge {{ 'ok' if provider.api_key_present else 'warn' }}">
+            {{ 'yes' if provider.api_key_present else 'no' }}</span>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted" style="font-size:.8rem;margin-bottom:0">Keys are read from environment
+    variables only. They are never stored in the database, never written to reports and never
+    returned by the API.</p>
+</section>
+
+<h2>External tools</h2>
+<section class="panel">
+  <table>
+    <thead><tr><th>Tool</th><th>Status</th><th>Path</th></tr></thead>
+    <tbody>
+      {% for name, info in tools.items() %}
+      <tr>
+        <td class="mono">{{ name }}</td>
+        <td>{% if info.path %}<span class="badge ok">present</span>
+            {% else %}<span class="badge {{ 'bad' if name == 'git' else '' }}">missing</span>{% endif %}</td>
+        <td class="mono muted">{{ info.path or '—' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<script>
+(function () {
+  const btn = document.getElementById('toggle-analyzers');
+  if (!btn) return;
+  btn.addEventListener('click', async () => {
+    const next = btn.dataset.on !== 'true';
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/config', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({allow_external_analyzers: next})
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert('Could not change setting: ' + (err.error ? err.error.message : res.status));
+        return;
+      }
+      const data = await res.json();
+      const on = !!data.updated.allow_external_analyzers;
+      btn.dataset.on = String(on);
+      btn.textContent = on ? 'enabled' : 'disabled';
+      btn.classList.toggle('ok', on);
+    } catch (e) {
+      alert('Request failed: ' + e);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Console · SAMARITAN{% endblock %}
+{% block content %}
+<section class="panel">
+  <div class="panel-head">
+    <h1>Operator console</h1>
+    <span class="pill {{ 'ok' if models.available else 'warn' }}">
+      model {{ 'connected' if models.available else 'none' }}
+    </span>
+  </div>
+  <p class="muted">
+    Type a direction. Every workspace command below runs a real operation through the same
+    backend the CLI and API use; nothing is simulated. Free text is answered by the configured
+    model if one is available, and any command it proposes is re-parsed here before it runs.
+  </p>
+
+  <div class="console-grid">
+    <div class="console-main">
+      <div id="transcript" class="transcript" aria-live="polite">
+        {% for m in messages %}
+        <div class="msg {{ m.role }}">
+          <div class="msg-role">
+            {{ m.role }}{% if m.provider %} · {{ m.provider }}/{{ m.model }}{% endif %}
+            {% if m.intent %} · {{ m.intent }}{% endif %}
+          </div>
+          <pre class="msg-body">{{ m.content }}</pre>
+          <div class="msg-meta">{{ m.created_at }}{% if m.duration_ms %} · {{ m.duration_ms }} ms{% endif %}</div>
+        </div>
+        {% endfor %}
+        {% if not messages %}
+        <div class="empty">No messages yet. Try <code>status</code> or <code>help</code>.</div>
+        {% endif %}
+      </div>
+
+      <form id="console-form" class="console-form">
+        <textarea id="console-input" rows="2" placeholder="status  ·  findings  ·  poc fnd_xxxxxxxx  ·  any question"
+                  autocomplete="off"></textarea>
+        <button type="submit" id="console-send">Send</button>
+      </form>
+      <div id="console-hint" class="muted small"></div>
+    </div>
+
+    <aside class="console-side">
+      <h2>Directions</h2>
+      <ul class="helper-list">
+        {% for h in helpers %}
+        <li><code data-fill="{{ h.command }}">{{ h.command }}</code><span>{{ h.description }}</span></li>
+        {% endfor %}
+      </ul>
+      <h2>Desktop control</h2>
+      <div class="panel" style="padding:.7rem;border:1px solid var(--border,#2a2a2a);border-radius:6px">
+        <div id="desktop-status" class="mono small">checking…</div>
+        <div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.6rem">
+          <button type="button" data-desktop="screenshot">Screenshot</button>
+          <button type="button" data-desktop="stop" title="Release every held key and mouse button">STOP</button>
+        </div>
+        <div class="muted small" style="margin-top:.5rem">
+          Keyboard and mouse control is off unless SAMARITAN_ALLOW_DESKTOP_CONTROL=true.
+          Every action is logged. Panic release: <code>stop</code>.
+        </div>
+        <ul id="desktop-events" class="helper-list mono small" style="margin-top:.5rem"></ul>
+      </div>
+      <h2>Providers</h2>
+      <ul class="helper-list">
+        {% for p in models.providers %}
+        <li>
+          <code>{{ p.provider }}</code>
+          <span>{{ 'available' if p.available else (p.detail or 'unavailable') }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </aside>
+  </div>
+</section>
+{% endblock %}
